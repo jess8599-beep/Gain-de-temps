@@ -1,4 +1,4 @@
-# Gain de temps ?
+# Ça vaut le coup ?
 
 Prototype d'application de prévention routière : on indique son trajet et sa vitesse, et l'appli montre le temps réellement gagné face au risque (permis, accident), avec un mot de prévention et un espace pour en parler.
 
