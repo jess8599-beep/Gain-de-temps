@@ -65,6 +65,12 @@ nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weigh
 #map{height:300px;border-radius:12px;margin-top:12px;display:none;z-index:0}
 .alts{display:grid;gap:6px;margin-top:8px}.alts button{text-align:left;min-height:48px;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:15px}.alts button.on{border-color:var(--blue);background:var(--blue2)}.alts b{display:block}
 .scn{background:var(--blue2);border-radius:12px;padding:12px 14px;margin:6px 0}
+.favs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.favs:empty{display:none}
+.fav{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;background:var(--card);overflow:hidden}
+.fav button{border:0;background:none;color:var(--ink);min-height:38px;padding:4px 12px;cursor:pointer;font-size:15px}.fav button+button{padding:4px 10px;color:var(--mute);border-left:1px solid var(--line)}
+.addfav{border:0;background:none;color:var(--blue);font-weight:700;font-size:14px;padding:6px 0;min-height:36px;cursor:pointer}
+:root:not([data-theme=light]) .addfav{color:light-dark(var(--blue),#8fb5ec)}
+.savefav{display:none;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;margin-top:6px}.savefav.on{display:grid}
 </style>
 </head>
 <body>
@@ -78,8 +84,8 @@ nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weigh
   <div>
    <div class="card">
     <h2>Mon trajet</h2>
-    <label for="from">Départ</label><div class="ac"><input type="text" id="from" placeholder="Adresse ou ville" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"></div>
-    <label for="to">Arrivée</label><div class="ac"><input type="text" id="to" placeholder="Adresse ou ville" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"></div>
+    <label for="from">Départ</label><div class="ac"><input type="text" id="from" placeholder="Adresse ou ville" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"></div><div class="favs" data-for="from"></div><button type="button" class="addfav" data-for="from">☆ Ajouter aux favoris</button><div class="savefav" data-for="from"><input type="text" placeholder="Nom : Maison, Travail…" aria-label="Nom du favori"><button type="button" class="btn">OK</button><button type="button" class="btn ghost">Annuler</button></div>
+    <label for="to">Arrivée</label><div class="ac"><input type="text" id="to" placeholder="Adresse ou ville" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"></div><div class="favs" data-for="to"></div><button type="button" class="addfav" data-for="to">☆ Ajouter aux favoris</button><div class="savefav" data-for="to"><input type="text" placeholder="Nom : Maison, Travail…" aria-label="Nom du favori"><button type="button" class="btn">OK</button><button type="button" class="btn ghost">Annuler</button></div>
     <label for="dep">Heure de départ</label><input type="time" id="dep" value="07:45" style="max-width:12em">
     <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
      <button class="btn" id="go">Calculer le trajet</button>
@@ -336,6 +342,23 @@ function autocomplete(inp){
  inp.addEventListener('blur',()=>setTimeout(close,150));
 }
 autocomplete($('#from'));autocomplete($('#to'));
+
+/* ---------- favoris (gardés sur l'appareil) ---------- */
+let favs=[];try{favs=JSON.parse(localStorage.getItem('gdt-favs')||'[]')}catch(e){}
+const saveFavs=()=>{try{localStorage.setItem('gdt-favs',JSON.stringify(favs))}catch(e){}};
+function drawFavs(){document.querySelectorAll('.favs').forEach(box=>{const inp=$('#'+box.dataset.for);box.innerHTML='';
+ favs.forEach((f,i)=>{const w=document.createElement('span');w.className='fav';const b=document.createElement('button');b.type='button';b.textContent='★ '+f.name;b.title=f.label;
+  b.onclick=()=>{inp.value=f.label;if(f.lon!=null){inp.dataset.lon=f.lon;inp.dataset.lat=f.lat}else{delete inp.dataset.lon;delete inp.dataset.lat}};
+  const x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','Supprimer le favori '+f.name);x.onclick=()=>{favs.splice(i,1);saveFavs();drawFavs()};
+  w.append(b,x);box.appendChild(w)})})}
+document.querySelectorAll('.addfav').forEach(btn=>{const f=btn.dataset.for,inp=$('#'+f),form=document.querySelector('.savefav[data-for="'+f+'"]'),name=form.querySelector('input'),[ok,no]=form.querySelectorAll('button');
+ btn.onclick=()=>{if(!inp.value.trim()){st('Saisis d\'abord une adresse à enregistrer.');inp.focus();return}form.classList.add('on');btn.style.display='none';name.value='';name.focus()};
+ const done=()=>{form.classList.remove('on');btn.style.display=''};
+ no.onclick=done;
+ ok.onclick=()=>{const n=name.value.trim()||inp.value.trim().split(',')[0];favs=favs.filter(x=>x.name.toLowerCase()!==n.toLowerCase());favs.push({name:n.slice(0,30),label:inp.value.trim(),lon:inp.dataset.lon?+inp.dataset.lon:null,lat:inp.dataset.lat?+inp.dataset.lat:null});saveFavs();drawFavs();done();st('« '+n+' » ajouté à tes favoris.')};
+ name.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok.click()}});
+});
+drawFavs();
 
 /* ---------- chatbot ---------- */
 const hist=[];
