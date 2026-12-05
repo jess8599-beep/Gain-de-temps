@@ -90,12 +90,6 @@ nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weigh
     <div class="alts" id="alts"></div>
    </div>
    <div class="card">
-    <h2>Répartition du trajet</h2>
-    <p class="small">Remplie automatiquement quand le calcul fonctionne. Tu peux toujours corriger les kilomètres.</p>
-    <div id="segs"></div>
-    <p class="small" id="tot"></p>
-   </div>
-   <div class="card">
     <h2>Ma vitesse</h2>
     <p class="small">Vitesse au compteur que tu tiendrais sur chaque type de route.</p>
     <div id="sliders"></div>
@@ -124,7 +118,13 @@ nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weigh
     <h2>Ce gain, en vrai</h2>
     <div id="year"></div>
    </div>
-   <button class="btn" style="width:100%" id="talk">Pourquoi j'ai besoin d'aller vite ? En parler</button>
+   <button class="btn" style="width:100%;margin-bottom:14px" id="talk">Pourquoi j'ai besoin d'aller vite ? En parler</button>
+   <div class="card">
+    <h2>Répartition du trajet</h2>
+    <p class="small">Calculée à partir de l'itinéraire choisi.</p>
+    <div id="segs"></div>
+    <p class="small" id="tot"></p>
+   </div>
   </div>
  </div>
 </section>
@@ -164,7 +164,7 @@ nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weigh
   <p><b>Sanctions</b> : barème français en vigueur (art. R413-14 du Code de la route ; excès de 50 km/h et plus devenu délit le 29 décembre 2025, décret n° 2025-1269). Vitesse retenue = vitesse mesurée moins la marge technique des radars fixes (5 km/h sous 100 km/h, 5 % au-dessus). Depuis 2024, un excès de moins de 5 km/h ne retire plus de point.</p>
   <p><b>Risque d'accident</b> : « modèle puissance » de Nilsson (2004), confirmé par Elvik (2009) et le Forum international des transports (OCDE, <i>Speed and Crash Risk</i>, 2018) : le risque d'accident mortel varie comme le rapport des vitesses à la puissance 4, accident grave puissance 3, accident corporel puissance 2. Ce sont des moyennes de population, pas une prédiction individuelle.</p>
   <p><b>Distance d'arrêt</b> : temps de réaction 1 s + freinage sur route sèche (décélération 7 m/s²).</p>
-  <p><b>Itinéraire</b> : Base Adresse Nationale (api-adresse.data.gouv.fr, service public gratuit) pour les adresses et OSRM (OpenStreetMap) pour l'itinéraire. Si le calcul n'est pas joignable, une estimation par l'assistant ou une saisie manuelle prend le relais.</p>
+  <p><b>Itinéraire</b> : Base Adresse Nationale (api-adresse.data.gouv.fr, service public gratuit) pour les adresses et OSRM (OpenStreetMap) pour l'itinéraire. Par défaut, l'appli retient l'itinéraire le plus rapide.</p>
   <p class="small">Prototype pédagogique, version de décembre 2026. Ne remplace ni un avis juridique ni un avis médical.</p>
  </div>
 </section>
@@ -195,8 +195,8 @@ $('#talk').onclick=()=>{show('chat');$('#ci').focus()};
 
 /* ---------- segments & sliders ---------- */
 function renderInputs(){
- $('#segs').innerHTML=T.map(t=>`<div class="seg"><span><span class="sign">${t.lim}</span></span><span>${t.n}</span><input type="number" min="0" step="1" inputmode="decimal" data-km="${t.id}" value="${Math.round(t.km*10)/10}" aria-label="Kilomètres ${t.n}"></div>`).join('');
- $('#segs').querySelectorAll('input').forEach(i=>i.oninput=()=>{T.find(t=>t.id===i.dataset.km).km=Math.max(0,+i.value||0);renderSliders();calc()});
+ const u=T.filter(t=>t.km>0);
+ $('#segs').innerHTML=u.length?u.map(t=>`<div class="seg"><span><span class="sign">${t.lim}</span></span><span>${t.n}</span><b style="text-align:right;white-space:nowrap">${String(Math.round(t.km*10)/10).replace('.',',')} km</b></div>`).join(''):'<p class="small">Pas encore de trajet.</p>';
  renderSliders();
 }
 function renderSliders(){
@@ -284,10 +284,11 @@ async function osrm(a,b){const r=await withTimeout(fetch(`https://router.project
 let map=null,lines=[],pins=[];
 function showRoutes(routes){
  const tot=o=>o.a+o.vr+o.r+o.v+o.z, share=o=>o.a/tot(o);
- const best=routes.reduce((x,y,i)=>share(y.out)>share(routes[x].out)+0.02?i:x,0);
+ const dur=o=>T.reduce((s,t)=>s+o[t.id]/(t.lim*t.eff)*60,0);
+ const best=routes.reduce((x,y,i)=>dur(y.out)<dur(routes[x].out)?i:x,0);
  const pickR=i=>{applyKm(routes[i].out);$('#alts').querySelectorAll('button').forEach((b,n)=>b.classList.toggle('on',n===i));
   lines.forEach((l,n)=>l.setStyle(n===i?{color:'#1d4f91',weight:7,opacity:1}:{color:'#8a94a6',weight:5,opacity:.7}));if(lines[i])lines[i].bringToFront()};
- $('#alts').innerHTML=routes.map((rt,i)=>`<button type="button"><b>Itinéraire ${i+1}${i===best?' · le plus d\'autoroute':''}</b>${Math.round(rt.km)} km · ${Math.round(share(rt.out)*100)} % d'autoroute${rt.axes.length?' · par '+esc(rt.axes.join(', ')):''}</button>`).join('');
+ $('#alts').innerHTML=routes.map((rt,i)=>`<button type="button"><b>Itinéraire ${i+1}${i===best?' · le plus rapide':''}</b>${fmtMin(dur(rt.out))} · ${Math.round(rt.km)} km · ${Math.round(share(rt.out)*100)} % d'autoroute${rt.axes.length?' · par '+esc(rt.axes.join(', ')):''}</button>`).join('');
  $('#alts').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>pickR(i));
  if(window.L){const el=$('#map');el.style.display='block';
   if(!map){map=L.map(el,{scrollWheelZoom:false});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map)}
@@ -307,8 +308,8 @@ $('#go').onclick=async()=>{
  try{const [pa,pb]=await Promise.all([geocode(a,$('#from')),geocode(b,$('#to'))]);const rs=await osrm(pa,pb);showRoutes(rs);st(rs.length>1?'Choisis ton itinéraire sur la carte ou dans la liste.':'Itinéraire calculé avec OpenStreetMap / OSRM.');return}catch(e){if(/introuvable/.test(e.message)){st(e.message);return}}
  try{st('Service de cartes indisponible ici, estimation par l\'assistant…');const j=await claudeEstimate(a,b);const o={a:+j.autoroute||0,vr:+j.voie_rapide||0,r:+j.route||0,v:+j.ville||0,z:+j.zone30||0};
   if(!(o.a+o.vr+o.r+o.v+o.z)){st(String(j.resume||'Lieu non reconnu.'));return}
-  applyKm(o);st('Estimation approximative : '+String(j.resume||'')+' Corrige les kilomètres si besoin.');}
- catch(e){st('Calcul automatique indisponible dans cet aperçu. Saisis les kilomètres ci-dessous, ou essaie « Exemple ».')}
+  applyKm(o);st('Estimation approximative : '+String(j.resume||'')+'');}
+ catch(e){st('Calcul automatique indisponible pour le moment. Réessaie, ou essaie « Exemple ».')}
 };
 $('#demo').onclick=()=>{$('#from').value='Villeurbanne';$('#to').value='Grenoble';T[0].v=150;T[3].v=60;applyKm({a:92,vr:6,r:4,v:6,z:1});st('Exemple : Villeurbanne → Grenoble (≈ 109 km, surtout A43 / A48).')};
 
