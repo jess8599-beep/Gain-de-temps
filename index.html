@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gain de temps ?</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
@@ -61,6 +62,9 @@ nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weigh
 @media(min-width:900px){.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}}
 @media(max-width:600px){.hero{grid-template-columns:1fr;justify-items:center}.seg{grid-template-columns:6.8em minmax(0,1fr) 4.8em}}
 @media(prefers-reduced-motion:reduce){.meter .bar i{transition:none}}
+#map{height:300px;border-radius:12px;margin-top:12px;display:none;z-index:0}
+.alts{display:grid;gap:6px;margin-top:8px}.alts button{text-align:left;min-height:48px;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:15px}.alts button.on{border-color:var(--blue);background:var(--blue2)}.alts b{display:block}
+.scn{background:var(--blue2);border-radius:12px;padding:12px 14px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -82,6 +86,8 @@ nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weigh
      <button class="btn ghost" id="demo">Exemple</button>
     </div>
     <p class="status" id="status" aria-live="polite"></p>
+    <div id="map" role="img" aria-label="Carte des itinéraires"></div>
+    <div class="alts" id="alts"></div>
    </div>
    <div class="card">
     <h2>Répartition du trajet</h2>
@@ -111,11 +117,11 @@ nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weigh
    <div class="card">
     <h2>Risque d'accident</h2>
     <div id="risk"></div>
-    <h3>Si un enfant traverse…</h3>
+    <h3 id="scnT">Si un imprévu survient…</h3>
     <div id="stop"></div>
    </div>
    <div class="card">
-    <h2>Sur une année</h2>
+    <h2>Ce gain, en vrai</h2>
     <div id="year"></div>
    </div>
    <button class="btn" style="width:100%" id="talk">Pourquoi j'ai besoin d'aller vite ? En parler</button>
@@ -214,6 +220,15 @@ function sanction(t){
  if(ex<50)return{lvl:2,ex,txt:'135 €, 4 points, rétention immédiate du permis et suspension',pts:4,amende:135};
  return{lvl:2,ex,txt:'DÉLIT : jusqu\'à 3 750 € et 3 mois de prison, 6 points, casier judiciaire, véhicule en fourrière',pts:6,amende:300};
 }
+const SCN={
+ a:{t:'Sur l\'autoroute : une voiture déboîte devant toi',d:'Un conducteur change de file pour doubler un camion sans te voir, puis freine. Derrière, la circulation s\'arrête net : tu arrives sur une voiture à l\'arrêt.',o:'la voiture arrêtée devant toi'},
+ vr:{t:'Sur la voie rapide : un véhicule s\'insère',d:'Une voiture arrive par la bretelle d\'accès et s\'insère juste devant toi, ou un poids lourd lent se déporte.',o:'ce véhicule'},
+ r:{t:'Sur la route : un tracteur ou un animal surgit',d:'Un tracteur sort d\'un chemin agricole, une voiture tourne à gauche sans visibilité, ou un chevreuil traverse à la sortie d\'un virage.',o:'l\'obstacle'},
+ v:{t:'En ville : un enfant traverse',d:'Un enfant sort en courant d\'entre deux voitures garées pour rattraper son ballon.',o:'l\'enfant'},
+ z:{t:'En zone 30 : une trottinette ou un enfant',d:'Près d\'une école, un enfant ou une trottinette débouche d\'un trottoir.',o:'la personne'}};
+const consequence=(id,vi)=>{const h=vi*vi/3.6/3.6/(2*9.81),et=Math.max(1,Math.round(h/3));
+ const fall=`un choc comparable à une chute d\'environ ${Math.round(h)} m, soit ${et} étage${et>1?'s':''}`;
+ return (id==='v'||id==='z')?`${fall}. Pour un piéton, le risque de mourir augmente très vite au-delà de 30 km/h.`:`${fall}.`};
 const stopDist=v=>{const ms=v/3.6;return ms*1+ms*ms/(2*7)};
 const impactSpeed=(v,lim)=>{const d=stopDist(lim),ms=v/3.6,brake=d-ms;if(brake<=0)return v;const r=ms*ms-2*7*brake;return r>0?Math.sqrt(r)*3.6:0};
 
@@ -240,11 +255,14 @@ function calc(){
  const bars=[[4,'Accident mortel'],[3,'Accident grave'],[2,'Accident avec blessés']].map(([p,l])=>{const r=(ratio(p)-1)*100;return `<div class="meter"><div class="t"><span>${l}</span><b>${r<0.5?'risque de base':'+'+Math.round(r)+' %'}</b></div><div class="bar"><i style="width:${Math.min(100,r/2)}%"></i></div></div>`}).join('');
  $('#risk').innerHTML=bars+'<p class="small">Hausse du risque par rapport à la vitesse légale, sur ton trajet (modèle de Nilsson).</p>';
  // arrêt
- const k=worst.t, ds=stopDist(k.lim), dv=stopDist(k.v), vi=impactSpeed(k.v,k.lim);
- $('#stop').innerHTML=`<p>${k.n} : à ${k.lim} km/h tu t'arrêtes en <b>${Math.round(ds)} m</b>. À ${k.v} km/h il te faut <b>${Math.round(dv)} m</b>.`+(k.v>k.lim?` Là où tu te serais arrêté à temps, tu percutes encore l'obstacle à <b>${Math.round(vi)} km/h</b>, ${vi>=50?'souvent mortel pour un piéton':'avec de graves blessures possibles'}.`:'')+'</p>';
+ const over=used.filter(t=>t.v>t.lim), k=(over.length?over:used).reduce((a,b)=>b.km>a.km?b:a), sn=SCN[k.id];
+ const ds=stopDist(k.lim), dv=stopDist(k.v), vi=impactSpeed(k.v,k.lim);
+ $('#scnT').textContent=sn.t;
+ $('#stop').innerHTML=`<div class="scn">${sn.d}</div><p>À ${k.lim} km/h, il te faut <b>${Math.round(ds)} m</b> pour t'arrêter. À ${k.v} km/h, il t'en faut <b>${Math.round(dv)} m</b>.`+(k.v>k.lim?` Là où tu te serais arrêté à temps, tu percutes encore ${sn.o} à <b>${Math.round(vi)} km/h</b> : ${consequence(k.id,vi)}`:' Tu gardes toute ta marge pour réagir.')+'</p>';
  // année
- const days=220, yh=g*2*days/60;
- $('#year').innerHTML=g>0.2?`<p>Si tu fais ce trajet aller-retour ${days} jours par an, tu gagnes environ <b>${Math.round(yh)} h</b> sur l'année, soit ${Math.round(g*2)} min par jour.</p><p class="small">Pour le même gain, partir ${fmtMin(g)} plus tôt suffit, sans aucun risque.</p>`:'<p>Aucun gain de temps : aucun risque supplémentaire non plus.</p>';
+ const cmp=g<1.5?'le temps d\'un feu rouge':g<4?'la durée d\'une chanson':g<8?'le temps de chercher une place de stationnement':g<15?'un petit ralentissement':'un bouchon ordinaire';
+ const fat=Math.round((ratio(4)-1)*100), wp=worst.s;
+ $('#year').innerHTML=g>0.2?`<p>Tu gagnes <b>${fmtMin(g)}</b>, à peu près ${cmp}. Un seul feu rouge, un camion ou un ralentissement suffit à tout reprendre.</p><p>En face : ${wp.pts?`<b>${wp.pts} point${wp.pts>1?'s':''}</b> et <b>${wp.amende} €</b> au premier contrôle, `:''}<b>+${fat} %</b> de risque d'accident mortel, à chaque trajet.</p><p class="small">Le même résultat sans aucun risque : partir ${fmtMin(g)} plus tôt.</p>`:'<p>Aucun gain de temps, mais aucun risque en plus non plus. C\'est le bon calcul.</p>';
  // message
  const lvl=worst.s.lvl;if(lvl!==prevLvl){$('#prev').innerHTML=esc(pick(PREV[lvl]))+'<small>Mot de prévention</small>';prevLvl=lvl}
  last={km:Math.round(km),gain:fmtMin(g),legal:fmtMin(tl),choix:used.map(t=>`${t.n} ${t.km} km à ${t.v} km/h (limite ${t.lim})`).join(' ; '),sanction:worst.s.txt};
@@ -256,11 +274,28 @@ const st=t=>$('#status').textContent=t;
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
 const BAN=q=>'https://api-adresse.data.gouv.fr/search/?limit=5&q='+encodeURIComponent(q);
 async function geocode(q,inp){if(inp&&inp.dataset.lon)return[+inp.dataset.lon,+inp.dataset.lat];const r=await withTimeout(fetch(BAN(q)),8000);const j=await r.json();const f=j.features&&j.features[0];if(!f)throw new Error('Adresse introuvable : '+q);return f.geometry.coordinates}
-async function osrm(a,b){const r=await withTimeout(fetch(`https://router.project-osrm.org/route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=false&steps=true`),10000);const j=await r.json();if(j.code!=='Ok')throw new Error('Itinéraire introuvable');
- const out={a:0,vr:0,r:0,v:0,z:0};
- j.routes[0].legs.forEach(l=>l.steps.forEach(s=>{if(!s.distance)return;const kmh=s.duration?s.distance/s.duration*3.6:50,ref=s.ref||'';
-  const k=/(^|;\s*)A\s?\d/.test(ref)?'a':(/(^|;\s*)N\s?\d/.test(ref)&&kmh>=70)?'vr':kmh>=45?'r':kmh>=18?'v':'z';out[k]+=s.distance/1000}));
- return out}
+async function osrm(a,b){const r=await withTimeout(fetch(`https://router.project-osrm.org/route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=full&geometries=geojson&steps=true&alternatives=3`),12000);const j=await r.json();if(j.code!=='Ok')throw new Error('Itinéraire introuvable');
+ return j.routes.map(rt=>{const out={a:0,vr:0,r:0,v:0,z:0},via={};
+  rt.legs.forEach(l=>l.steps.forEach(s=>{if(!s.distance)return;const kmh=s.duration?s.distance/s.duration*3.6:50,ref=s.ref||'';
+   const k=(/(^|;\s*)A\s?\d/.test(ref)||/^autoroute/i.test(s.name||''))?'a':(/(^|;\s*)N\s?\d/.test(ref)&&kmh>=70)?'vr':kmh>=45?'r':kmh>=18?'v':'z';out[k]+=s.distance/1000;
+   const m=ref.match(/\b[AN]\s?\d+/);if(m&&s.distance>3000){const n=m[0].replace(/\s/,' ');via[n]=(via[n]||0)+s.distance}}));
+  const axes=Object.entries(via).sort((x,y)=>y[1]-x[1]).slice(0,3).map(x=>x[0]);
+  return{out,geom:rt.geometry.coordinates,km:rt.distance/1000,axes}})}
+let map=null,lines=[],pins=[];
+function showRoutes(routes){
+ const tot=o=>o.a+o.vr+o.r+o.v+o.z, share=o=>o.a/tot(o);
+ const best=routes.reduce((x,y,i)=>share(y.out)>share(routes[x].out)+0.02?i:x,0);
+ const pickR=i=>{applyKm(routes[i].out);$('#alts').querySelectorAll('button').forEach((b,n)=>b.classList.toggle('on',n===i));
+  lines.forEach((l,n)=>l.setStyle(n===i?{color:'#1d4f91',weight:7,opacity:1}:{color:'#8a94a6',weight:5,opacity:.7}));if(lines[i])lines[i].bringToFront()};
+ $('#alts').innerHTML=routes.map((rt,i)=>`<button type="button"><b>Itinéraire ${i+1}${i===best?' · le plus d\'autoroute':''}</b>${Math.round(rt.km)} km · ${Math.round(share(rt.out)*100)} % d'autoroute${rt.axes.length?' · par '+esc(rt.axes.join(', ')):''}</button>`).join('');
+ $('#alts').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>pickR(i));
+ if(window.L){const el=$('#map');el.style.display='block';
+  if(!map){map=L.map(el,{scrollWheelZoom:false});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map)}
+  lines.forEach(l=>l.remove());lines=routes.map((rt,i)=>L.polyline(rt.geom.map(c=>[c[1],c[0]])).on('click',()=>pickR(i)).addTo(map));
+  pins.forEach(p=>p.remove());const g0=routes[0].geom;pins=[g0[0],g0[g0.length-1]].map((c,n)=>L.circleMarker([c[1],c[0]],{radius:8,color:'#fff',weight:3,fillColor:n?'#d0021b':'#1d4f91',fillOpacity:1}).addTo(map));
+  map.invalidateSize();map.fitBounds(L.featureGroup(lines).getBounds(),{padding:[20,20]})}
+ pickR(best);
+}
 async function claudeEstimate(a,b){
  if(!sample)throw new Error('no');
  return await sample.json(`Tu es un outil de calcul d'itinéraire routier en France. Estime le trajet en voiture le plus courant entre "${a}" et "${b}". Réponds uniquement en JSON : {"autoroute":km,"voie_rapide":km,"route":km,"ville":km,"zone30":km,"resume":"axes principaux en une phrase"}. Les kilomètres sont des nombres. Si un lieu est inconnu, mets tout à 0 et explique dans resume.`,{modelTier:'quick'});
@@ -269,7 +304,7 @@ function applyKm(o){T[0].km=o.a;T[1].km=o.vr;T[2].km=o.r;T[3].km=o.v;T[4].km=o.z
 $('#go').onclick=async()=>{
  const a=$('#from').value.trim(),b=$('#to').value.trim();if(!a||!b){st('Indique un départ et une arrivée.');return}
  st('Calcul de l\'itinéraire…');
- try{const [pa,pb]=await Promise.all([geocode(a,$('#from')),geocode(b,$('#to'))]);applyKm(await osrm(pa,pb));st('Itinéraire calculé avec OpenStreetMap / OSRM.');return}catch(e){if(/introuvable/.test(e.message)){st(e.message);return}}
+ try{const [pa,pb]=await Promise.all([geocode(a,$('#from')),geocode(b,$('#to'))]);const rs=await osrm(pa,pb);showRoutes(rs);st(rs.length>1?'Choisis ton itinéraire sur la carte ou dans la liste.':'Itinéraire calculé avec OpenStreetMap / OSRM.');return}catch(e){if(/introuvable/.test(e.message)){st(e.message);return}}
  try{st('Service de cartes indisponible ici, estimation par l\'assistant…');const j=await claudeEstimate(a,b);const o={a:+j.autoroute||0,vr:+j.voie_rapide||0,r:+j.route||0,v:+j.ville||0,z:+j.zone30||0};
   if(!(o.a+o.vr+o.r+o.v+o.z)){st(String(j.resume||'Lieu non reconnu.'));return}
   applyKm(o);st('Estimation approximative : '+String(j.resume||'')+' Corrige les kilomètres si besoin.');}
@@ -344,5 +379,6 @@ renderInputs();calc();
 if(window.claude&&claude.use)claude.use('sample').then(s=>{if(s){sample=s;$('#chatmode').textContent='Réponses générées par Claude, assistant IA. Il peut se tromper.'}}).catch(()=>{});
 }
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 </body>
 </html>
