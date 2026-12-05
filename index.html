@@ -41,7 +41,7 @@ input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px soli
 .sl b.over{color:var(--red)}
 .hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
 .big{width:clamp(150px,38vw,200px);aspect-ratio:1;border-radius:50%;border:clamp(14px,4vw,20px) solid var(--red);background:#fff;color:#111;display:grid;place-content:center;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.12)}
-.big strong{font-size:clamp(34px,9vw,52px);line-height:1;font-weight:900;white-space:nowrap}
+.big strong{font-size:clamp(34px,9.5vw,48px);line-height:1;font-weight:900;white-space:nowrap}
 .big span{font-size:13px;color:#444}
 .kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.kv dd{margin:0;font-weight:800;text-align:right;white-space:nowrap}.kv dt{color:var(--mute)}
 .meter{margin:8px 0}.meter .t{display:flex;justify-content:space-between;font-size:14px;gap:8px}.meter .bar{height:12px;background:var(--blue2);border-radius:6px;overflow:hidden}.meter .bar i{display:block;height:100%;background:var(--red);border-radius:6px;transition:width .4s}
@@ -71,6 +71,16 @@ nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weigh
 .addfav{border:0;background:none;color:var(--blue);font-weight:700;font-size:14px;padding:6px 0;min-height:36px;cursor:pointer}
 :root:not([data-theme=light]) .addfav{color:light-dark(var(--blue),#8fb5ec)}
 .savefav{display:none;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;margin-top:6px}.savefav.on{display:grid}
+.tripbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}.tripbar span{font-weight:700}
+.sticky{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:6;background:#111a2b;color:#fff;padding:10px max(4vw,14px);display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:center;font-size:15px;box-shadow:0 -4px 16px rgba(0,0,0,.2)}
+.sticky b{font-size:20px;font-weight:900}.sticky .r{color:#ff8a8a}.sticky .g{color:#8fe0b0}
+body.has-sticky{padding-bottom:140px}
+.road{margin:10px 0 4px}.road .lane{position:relative;height:34px;background:#3a3f47;border-radius:6px;margin:6px 0;overflow:visible}
+.road .lane i{position:absolute;left:0;top:7px;height:20px;border-radius:4px;z-index:1}.road .lane.l i{background:#5b8fd6}.road .lane.y i{background:var(--red)}
+.road .lane::after{content:"";position:absolute;left:8px;right:8px;top:16px;border-top:2px dashed rgba(255,255,255,.35)}
+.road .obs{position:absolute;top:-6px;bottom:-6px;width:4px;background:#f2c200;border-radius:2px;z-index:1}
+.road .lab{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);gap:8px}
+.road .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin-top:4px}.road .lg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
 </style>
 </head>
 <body>
@@ -80,8 +90,7 @@ nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weigh
 </header>
 <main>
 <section class="view on" id="v-trajet">
- <div class="grid2">
-  <div>
+ <div id="step1" style="max-width:640px;margin:0 auto">
    <div class="card">
     <h2>Mon trajet</h2>
     <label for="from">Départ</label><div class="ac"><input type="text" id="from" placeholder="Adresse ou ville" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"></div><div class="favs" data-for="from"></div><button type="button" class="addfav" data-for="from">☆ Ajouter aux favoris</button><div class="savefav" data-for="from"><input type="text" placeholder="Nom : Maison, Travail…" aria-label="Nom du favori"><button type="button" class="btn">OK</button><button type="button" class="btn ghost">Annuler</button></div>
@@ -94,45 +103,52 @@ nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weigh
     <p class="status" id="status" aria-live="polite"></p>
     <div id="map" role="img" aria-label="Carte des itinéraires"></div>
     <div class="alts" id="alts"></div>
+    <button class="btn" id="next" style="width:100%;margin-top:12px;display:none">Voir ce que je gagne →</button>
    </div>
-   <div class="card">
-    <h2>Ma vitesse</h2>
-    <p class="small">Vitesse au compteur que tu tiendrais sur chaque type de route.</p>
-    <div id="sliders"></div>
-   </div>
-  </div>
-  <div>
-   <div class="card">
-    <div class="hero">
-     <div class="big" aria-live="polite"><strong id="gain">0 min</strong><span>de temps gagné</span></div>
-     <dl class="kv" id="times"></dl>
+ </div>
+ <div id="step2" hidden>
+  <div class="tripbar"><button type="button" class="btn ghost" id="back">← Modifier le trajet</button><span id="tripsum"></span></div>
+  <div class="grid2">
+   <div>
+    <div class="card">
+     <div class="hero">
+      <div class="big" aria-live="polite"><strong id="gain">0 min</strong><span id="gainSub">de temps gagné</span></div>
+      <dl class="kv" id="times"></dl>
+     </div>
     </div>
-    
+    <div class="card">
+     <h2>Ma vitesse</h2>
+     <p class="small">Vitesse au compteur que tu tiendrais sur chaque type de route.</p>
+     <div id="sliders"></div>
+    </div>
+    <div class="msg" id="prev"></div>
    </div>
-   <div class="msg" id="prev"></div>
-   <div class="card" style="margin-top:14px">
-    <h2>Risque permis</h2>
-    <div id="permis"></div>
-   </div>
-   <div class="card">
-    <h2>Risque d'accident</h2>
-    <div id="risk"></div>
-    <h3 id="scnT">Si un imprévu survient…</h3>
-    <div id="stop"></div>
-   </div>
-   <div class="card">
-    <h2>Ce gain, en vrai</h2>
-    <div id="year"></div>
-   </div>
-   <button class="btn" style="width:100%;margin-bottom:14px" id="talk">Pourquoi j'ai besoin d'aller vite ? En parler</button>
-   <div class="card">
-    <h2>Répartition du trajet</h2>
-    <p class="small">Calculée à partir de l'itinéraire choisi.</p>
-    <div id="segs"></div>
-    <p class="small" id="tot"></p>
+   <div>
+    <div class="card" style="margin-top:14px">
+     <h2>Risque permis</h2>
+     <div id="permis"></div>
+    </div>
+    <div class="card">
+     <h2>Risque d'accident</h2>
+     <div id="risk"></div>
+     <h3 id="scnT">Si un imprévu survient…</h3>
+     <div id="stop"></div>
+    </div>
+    <div class="card">
+     <h2>Ce gain, en vrai</h2>
+     <div id="year"></div>
+    </div>
+    <button class="btn" style="width:100%;margin-bottom:14px" id="talk">Pourquoi j'ai besoin d'aller vite ? En parler</button>
+    <div class="card">
+     <h2>Répartition du trajet</h2>
+     <p class="small">Calculée à partir de l'itinéraire choisi.</p>
+     <div id="segs"></div>
+     <p class="small" id="tot"></p>
+    </div>
    </div>
   </div>
  </div>
+ <div class="sticky" id="sticky" hidden aria-live="polite"></div>
 </section>
 
 <section class="view" id="v-chat">
@@ -206,13 +222,15 @@ function renderInputs(){
  renderSliders();
 }
 function renderSliders(){
- const used=T.filter(t=>t.km>0);
+ const tot=T.reduce((s,t)=>s+t.km,0);T.forEach(t=>{t.show=t.km>0&&(t.km>=tot*0.05||t.km>=10);if(!t.show)t.v=t.lim});
+ const used=T.filter(t=>t.show);
  $('#sliders').innerHTML=used.length?used.map(t=>`<div class="sl"><span class="sign">${t.lim}</span><input type="range" min="${t.lim}" max="${t.lim+60}" step="5" value="${t.v}" data-v="${t.id}" aria-label="Vitesse ${t.n}"><b id="sv-${t.id}" class="${t.v>t.lim?'over':''}">${t.v}</b></div>`).join(''):'<p class="small">Indique d\'abord ton trajet ou des kilomètres.</p>';
  $('#sliders').querySelectorAll('input').forEach(i=>i.oninput=()=>{const t=T.find(x=>x.id===i.dataset.v);t.v=+i.value;const b=$('#sv-'+t.id);b.textContent=t.v;b.className=t.v>t.lim?'over':'';calc()});
 }
 
 /* ---------- calculs ---------- */
-const fmtMin=m=>{m=Math.max(0,m);if(m<1)return Math.round(m*60)+' s';if(m<60)return (m<10?(Math.round(m*10)/10).toString().replace('.',','):Math.round(m))+' min';const h=Math.floor(m/60);return h+' h '+String(Math.round(m%60)).padStart(2,'0')};
+const fmtMS=m=>{m=Math.max(0,m);const tot=Math.round(m*60),mn=Math.floor(tot/60),sc=tot%60;return mn?(mn+' min'+(sc&&mn<10?' '+String(sc).padStart(2,'0')+' s':'')):sc+' s'};
+const fmtMin=m=>{m=Math.max(0,m);if(m<1)return Math.round(m*60)+' s';if(m<60)return Math.round(m)+' min';const h=Math.floor(m/60);return h+' h '+String(Math.round(m%60)).padStart(2,'0')};
 const toMin=s=>{if(!s)return null;const[h,m]=s.split(':').map(Number);return h*60+m};
 const hhmm=m=>{m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+'h'+String(m%60).padStart(2,'0')};
 const retained=v=>v-(v<=100?5:v*0.05);
@@ -248,14 +266,15 @@ let prevLvl=-1;
 function calc(){
  const used=T.filter(t=>t.km>0), km=used.reduce((s,t)=>s+t.km,0);
  $('#tot').textContent=km?`Total : ${Math.round(km*10)/10} km`:'';
- if(!km){$('#gain').textContent='0 min';$('#times').innerHTML='';$('#prev').textContent='Renseigne un trajet pour voir le calcul.';$('#permis').innerHTML=$('#risk').innerHTML=$('#stop').innerHTML=$('#year').innerHTML='';return}
+ if(!km){$('#sticky').innerHTML='';$('#gain').textContent='0 min';$('#times').innerHTML='';$('#prev').textContent='Renseigne un trajet pour voir le calcul.';$('#permis').innerHTML=$('#risk').innerHTML=$('#stop').innerHTML=$('#year').innerHTML='';return}
  const tl=used.reduce((s,t)=>s+segT(t,t.lim),0), tc=used.reduce((s,t)=>s+segT(t,t.v),0), g=tl-tc;
- $('#gain').textContent=fmtMin(g);
+ const gs=Math.round(g*60);$('#gain').textContent=gs<60?gs+' s':Math.round(g)+' min';$('#gainSub').textContent=gs>=60&&gs<600?'('+fmtMS(g)+') de temps gagné':'de temps gagné';
  const dep=toMin($('#dep').value);
  $('#times').innerHTML=`<dt>À vitesse légale</dt><dd>${fmtMin(tl)}</dd><dt>À ta vitesse</dt><dd>${fmtMin(tc)}</dd>`+(dep!=null?`<dt>Arrivée légale</dt><dd>${hhmm(dep+tl)}</dd><dt>Arrivée à ta vitesse</dt><dd>${hhmm(dep+tc)}</dd>`:'');
  // permis
  const sc=used.map(t=>({t,s:sanction(t)}));const worst=sc.reduce((a,b)=>b.s.lvl>a.s.lvl||(b.s.lvl===a.s.lvl&&b.s.ex>a.s.ex)?b:a);
- $('#permis').innerHTML=`<table><tr><th>Portion</th><th>Si contrôlé</th></tr>${sc.map(({t,s})=>`<tr><td>${t.n} à ${t.v} (retenu ${Math.round(retained(t.v))})</td><td><span class="pill p${s.lvl}">${esc(s.txt)}</span></td></tr>`).join('')}</table><p class="small">Montants de l'amende forfaitaire. Un permis probatoire n'a que 6 à 12 points.</p>`;
+ const inf=sc.filter(x=>x.s.lvl>0||retained(x.t.v)>x.t.lim);
+ $('#permis').innerHTML=inf.length?`<table><tr><th>Portion</th><th>Si contrôlé</th></tr>${inf.map(({t,s})=>`<tr><td>${t.n} à ${t.v} km/h</td><td><span class="pill p${s.lvl}">${esc(s.txt)}</span></td></tr>`).join('')}</table><p class="small">Vitesse retenue après marge du radar. Montants de l'amende forfaitaire. Un permis probatoire n'a que 6 à 12 points.</p>`:'<p><span class="pill p0">Aucune infraction</span> Ton permis ne risque rien sur ce trajet.</p>';
  // risque
  const ratio=p=>used.reduce((s,t)=>s+t.km*Math.pow(t.v/t.lim,p),0)/km;
  const bars=[[4,'Accident mortel'],[3,'Accident grave'],[2,'Accident avec blessés']].map(([p,l])=>{const r=(ratio(p)-1)*100;return `<div class="meter"><div class="t"><span>${l}</span><b>${r<0.5?'risque de base':'+'+Math.round(r)+' %'}</b></div><div class="bar"><i style="width:${Math.min(100,r/2)}%"></i></div></div>`}).join('');
@@ -264,13 +283,16 @@ function calc(){
  const over=used.filter(t=>t.v>t.lim), k=(over.length?over:used).reduce((a,b)=>b.km>a.km?b:a), sn=SCN[k.id];
  const ds=stopDist(k.lim), dv=stopDist(k.v), vi=impactSpeed(k.v,k.lim);
  $('#scnT').textContent=sn.t;
- $('#stop').innerHTML=`<div class="scn">${sn.d}</div><p>À ${k.lim} km/h, il te faut <b>${Math.round(ds)} m</b> pour t'arrêter. À ${k.v} km/h, il t'en faut <b>${Math.round(dv)} m</b>.`+(k.v>k.lim?` Là où tu te serais arrêté à temps, tu percutes encore ${sn.o} à <b>${Math.round(vi)} km/h</b> : ${consequence(k.id,vi)}`:' Tu gardes toute ta marge pour réagir.')+'</p>';
+ const mx=Math.max(dv,ds)*1.08, pc=x=>(x/mx*100).toFixed(1)+'%';
+ $('#stop').innerHTML=`<div class="scn">${sn.d}</div><div class="road" aria-hidden="true"><div class="lane l"><i style="width:${pc(ds)}"></i><span class="obs" style="left:${pc(ds)}"></span></div><div class="lane y"><i style="width:${pc(dv)}"></i><span class="obs" style="left:${pc(ds)}"></span></div><div class="lab"><span>Tu vois le danger</span><span>${Math.round(ds)} m : ${esc(sn.o)}</span></div><div class="lg"><span style="--c:#5b8fd6">À ${k.lim} km/h : arrêt en ${Math.round(ds)} m</span><span style="--c:var(--red)">À ${k.v} km/h : ${Math.round(dv)} m</span></div></div><p>`+(k.v>k.lim?`Là où tu te serais arrêté à temps, tu percutes encore ${sn.o} à <b>${Math.round(vi)} km/h</b> : ${consequence(k.id,vi)}`:'Tu gardes toute ta marge pour réagir.')+'</p>';
  // année
  const cmp=g<1.5?'le temps d\'un feu rouge':g<4?'la durée d\'une chanson':g<8?'le temps de chercher une place de stationnement':g<15?'un petit ralentissement':'un bouchon ordinaire';
  const fat=Math.round((ratio(4)-1)*100), wp=worst.s;
  $('#year').innerHTML=g>0.2?`<p>Tu gagnes <b>${fmtMin(g)}</b>, à peu près ${cmp}. Un seul feu rouge, un camion ou un ralentissement suffit à tout reprendre.</p><p>En face : ${wp.pts?`<b>${wp.pts} point${wp.pts>1?'s':''}</b> et <b>${wp.amende} €</b> au premier contrôle, `:''}<b>+${fat} %</b> de risque d'accident mortel, à chaque trajet.</p><p class="small">Le même résultat sans aucun risque : partir ${fmtMin(g)} plus tôt.</p>`:'<p>Aucun gain de temps, mais aucun risque en plus non plus. C\'est le bon calcul.</p>';
  // message
  const lvl=worst.s.lvl;if(lvl!==prevLvl){$('#prev').innerHTML=esc(pick(PREV[lvl]))+'<small>Mot de prévention</small>';prevLvl=lvl}
+ const pts=sc.reduce((m,x)=>Math.max(m,x.s.pts),0), fatS=Math.round((ratio(4)-1)*100);
+ $('#sticky').innerHTML=g>0.2?`<span>Gain <b class="g">${fmtMS(g)}</b></span><span>${pts?`<b class="r">−${pts} pt${pts>1?'s':''}</b>`:'<b>0 point</b>'}</span><span>Risque mortel <b class="r">+${fatS} %</b></span>`:'<span><b class="g">Vitesse légale</b> · aucun risque ajouté</span>';
  last={km:Math.round(km),gain:fmtMin(g),legal:fmtMin(tl),choix:used.map(t=>`${t.n} ${t.km} km à ${t.v} km/h (limite ${t.lim})`).join(' ; '),sanction:worst.s.txt};
 }
 ['#dep'].forEach(s=>$(s).addEventListener('input',calc));
@@ -307,17 +329,20 @@ async function claudeEstimate(a,b){
  if(!sample)throw new Error('no');
  return await sample.json(`Tu es un outil de calcul d'itinéraire routier en France. Estime le trajet en voiture le plus courant entre "${a}" et "${b}". Réponds uniquement en JSON : {"autoroute":km,"voie_rapide":km,"route":km,"ville":km,"zone30":km,"resume":"axes principaux en une phrase"}. Les kilomètres sont des nombres. Si un lieu est inconnu, mets tout à 0 et explique dans resume.`,{modelTier:'quick'});
 }
+const go2=()=>{const f=$('#from').value.trim(),t=$('#to').value.trim();$('#tripsum').textContent=f&&t?f.split(',').pop().trim()+' → '+t.split(',').pop().trim():'';$('#step1').hidden=true;$('#step2').hidden=false;$('#sticky').hidden=false;document.body.classList.add('has-sticky');scrollTo(0,0);if(map)setTimeout(()=>map.invalidateSize(),50)};
+const go1=()=>{$('#step2').hidden=true;$('#step1').hidden=false;$('#sticky').hidden=true;document.body.classList.remove('has-sticky');scrollTo(0,0);if(map)setTimeout(()=>map.invalidateSize(),50)};
+$('#back').onclick=go1;$('#next').onclick=go2;
 function applyKm(o){T[0].km=o.a;T[1].km=o.vr;T[2].km=o.r;T[3].km=o.v;T[4].km=o.z;T.forEach(t=>t.km=Math.round(t.km*10)/10);renderInputs();calc()}
 $('#go').onclick=async()=>{
  const a=$('#from').value.trim(),b=$('#to').value.trim();if(!a||!b){st('Indique un départ et une arrivée.');return}
  st('Calcul de l\'itinéraire…');
- try{const [pa,pb]=await Promise.all([geocode(a,$('#from')),geocode(b,$('#to'))]);const rs=await osrm(pa,pb);showRoutes(rs);st(rs.length>1?'Choisis ton itinéraire sur la carte ou dans la liste.':'Itinéraire calculé avec OpenStreetMap / OSRM.');return}catch(e){if(/introuvable/.test(e.message)){st(e.message);return}}
+ try{const [pa,pb]=await Promise.all([geocode(a,$('#from')),geocode(b,$('#to'))]);const rs=await osrm(pa,pb);showRoutes(rs);$('#next').style.display='block';if(rs.length===1)go2();st(rs.length>1?'Choisis ton itinéraire sur la carte ou dans la liste.':'Itinéraire calculé avec OpenStreetMap / OSRM.');return}catch(e){if(/introuvable/.test(e.message)){st(e.message);return}}
  try{st('Service de cartes indisponible ici, estimation par l\'assistant…');const j=await claudeEstimate(a,b);const o={a:+j.autoroute||0,vr:+j.voie_rapide||0,r:+j.route||0,v:+j.ville||0,z:+j.zone30||0};
   if(!(o.a+o.vr+o.r+o.v+o.z)){st(String(j.resume||'Lieu non reconnu.'));return}
-  applyKm(o);st('Estimation approximative : '+String(j.resume||'')+'');}
+  applyKm(o);go2();st('Estimation approximative : '+String(j.resume||'')+'');}
  catch(e){st('Calcul automatique indisponible pour le moment. Réessaie, ou essaie « Exemple ».')}
 };
-$('#demo').onclick=()=>{$('#from').value='Villeurbanne';$('#to').value='Grenoble';T[0].v=150;T[3].v=60;applyKm({a:92,vr:6,r:4,v:6,z:1});st('Exemple : Villeurbanne → Grenoble (≈ 109 km, surtout A43 / A48).')};
+$('#demo').onclick=()=>{$('#from').value='Villeurbanne';$('#to').value='Grenoble';T[0].v=150;T[3].v=60;applyKm({a:92,vr:6,r:4,v:6,z:1});st('Exemple : Villeurbanne → Grenoble (≈ 109 km, surtout A43 / A48).');go2()};
 
 /* ---------- suggestions d'adresse ---------- */
 const VILLES='Paris 75,Marseille 13,Lyon 69,Toulouse 31,Nice 06,Nantes 44,Montpellier 34,Strasbourg 67,Bordeaux 33,Lille 59,Rennes 35,Toulon 83,Reims 51,Saint-Étienne 42,Le Havre 76,Villeurbanne 69,Dijon 21,Angers 49,Grenoble 38,Saint-Denis 93,Nîmes 30,Aix-en-Provence 13,Clermont-Ferrand 63,Le Mans 72,Brest 29,Tours 37,Amiens 80,Annecy 74,Limoges 87,Metz 57,Boulogne-Billancourt 92,Perpignan 66,Besançon 25,Orléans 45,Rouen 76,Montreuil 93,Caen 14,Argenteuil 95,Mulhouse 68,Nancy 54,Saint-Paul 974,Roubaix 59,Tourcoing 59,Nanterre 92,Vitry-sur-Seine 94,Créteil 94,Avignon 84,Poitiers 86,Aubervilliers 93,Asnières-sur-Seine 92,Colombes 92,Dunkerque 59,Aulnay-sous-Bois 93,Versailles 78,Courbevoie 92,Rueil-Malmaison 92,Béziers 34,La Rochelle 17,Pau 64,Cherbourg-en-Cotentin 50,Champigny-sur-Marne 94,Saint-Maur-des-Fossés 94,Antibes 06,Mérignac 33,Cannes 06,Calais 62,Colmar 68,Bourges 18,Drancy 93,Ajaccio 2A,Issy-les-Moulineaux 92,Levallois-Perret 92,Noisy-le-Grand 93,Quimper 29,La Seyne-sur-Mer 83,Valence 26,Villeneuve-d\'Ascq 59,Neuilly-sur-Seine 92,Pessac 33,Troyes 10,Cergy 95,Antony 92,Sarcelles 95,Chambéry 73,Lorient 56,Niort 79,Hyères 83,Vénissieux 69,Ivry-sur-Seine 94,Clichy 92,Villejuif 94,Saint-Quentin 02,Beauvais 60,Cholet 49,Épinay-sur-Seine 93,Vannes 56,Fréjus 83,La Roche-sur-Yon 85,Saint-Nazaire 44,Pantin 93,Bondy 93,Maisons-Alfort 94,Chelles 77,Évry-Courcouronnes 91,Fontenay-sous-Bois 94,Arles 13,Clamart 92,Sartrouville 78,Narbonne 11,Grasse 06,Annemasse 74,Laval 53,Belfort 90,Bayonne 64,Charleville-Mézières 08,Évreux 27,Vaulx-en-Velin 69,Meaux 77,Albi 81,Cagnes-sur-Mer 06,Saint-Malo 35,Châteauroux 36,Blois 41,Brive-la-Gaillarde 19,Carcassonne 11,Chalon-sur-Saône 71,Martigues 13,Aubagne 13,Saint-Herblain 44,Bastia 2B,Saint-Priest 69,Mantes-la-Jolie 78,Bobigny 93,Valenciennes 59,Saint-Brieuc 22,Tarbes 65,Mâcon 71,Angoulême 16,Agen 47,Auxerre 89,Nevers 58,Périgueux 24,Montauban 82,Rodez 12,Cahors 46,Auch 32,Foix 09,Mont-de-Marsan 40,Gap 05,Digne-les-Bains 04,Privas 07,Le Puy-en-Velay 43,Aurillac 15,Mende 48,Guéret 23,Tulle 19,Moulins 03,Vichy 03,Montluçon 03,Roanne 42,Bourg-en-Bresse 01,Lons-le-Saunier 39,Vesoul 70,Épinal 88,Bar-le-Duc 55,Verdun 55,Chaumont 52,Châlons-en-Champagne 51,Laon 02,Soissons 02,Compiègne 60,Creil 60,Arras 62,Lens 62,Béthune 62,Boulogne-sur-Mer 62,Douai 59,Cambrai 59,Maubeuge 59,Alençon 61,Lisieux 14,Saint-Lô 50,Dieppe 76,Elbeuf 76,Chartres 28,Dreux 28,Melun 77,Fontainebleau 77,Pontoise 95,Saint-Germain-en-Laye 78,Rambouillet 78,Étampes 91,Massy 91,Corbeil-Essonnes 91,Sens 89,Vierzon 18,Montargis 45,Saumur 49,Angers 49,Lannion 22,Morlaix 29,Pontivy 56,Fougères 35,Vitré 35,Saint-Jean-de-Monts 85,Les Sables-d\'Olonne 85,Rochefort 17,Saintes 17,Royan 17,Cognac 16,Libourne 33,Arcachon 33,Biarritz 64,Dax 40,Lourdes 65,Castres 81,Millau 12,Sète 34,Lunel 34,Alès 30,Orange 84,Carpentras 84,Cavaillon 84,Salon-de-Provence 13,Istres 13,Draguignan 83,Saint-Raphaël 83,Menton 06,Manosque 04,Briançon 05,Montélimar 26,Romans-sur-Isère 26,Vienne 38,Voiron 38,Bourgoin-Jallieu 38,Aix-les-Bains 73,Albertville 73,Thonon-les-Bains 74,Annecy 74,Oyonnax 01,Villefranche-sur-Saône 69,Givors 69,Bron 69,Caluire-et-Cuire 69,Rillieux-la-Pape 69,Décines-Charpieu 69,Meyzieu 69,Saint-Chamond 42,Thiers 63,Riom 63,Issoire 63,Dole 39,Pontarlier 25,Montbéliard 25,Haguenau 67,Sélestat 67,Saverne 67,Thionville 57,Forbach 57,Sarreguemines 57,Lunéville 54,Saint-Dié-des-Vosges 88,Pointe-à-Pitre 971,Fort-de-France 972,Cayenne 973,Saint-Denis 974,Saint-Pierre 974,Mamoudzou 976'.split(',').map(x=>{const i=x.lastIndexOf(' ');return{label:x.slice(0,i).replace(/\\'/g,"'"),ctx:'Département '+x.slice(i+1)}});
