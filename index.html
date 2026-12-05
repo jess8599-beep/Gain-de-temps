@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gain de temps ?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calme, honnête, jamais moralisateur ; un copilote qui fait les comptes avec toi.
+   IDEA: un panneau routier français + un tableau de bord : on lit le résultat comme on lit un panneau.
+   PICTURE: le gain de temps en grand dans un panneau rond cerclé de rouge, à côté du curseur de vitesse.
+   COLOUR and TYPE: bleu autoroute dominant, blanc des panneaux, rouge de la bordure en accent ; Overpass (proche de la signalisation).
+   LAYOUT: une colonne mobile, onglets en bas : Trajet / En parler / Aide ; s'élargit en deux colonnes au-delà de 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0e1726);--card:light-dark(#fff,#16223a);--ink:light-dark(#111a2b,#eef2f8);--mute:light-dark(#566176,#a5b0c4);--blue:#1d4f91;--blue2:light-dark(#e4ecf7,#1f3357);--red:#d0021b;--line:light-dark(#dbe1ea,#2a3a58);--ok:#1b7a43;--warn:#c96a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+header{background:var(--blue);color:#fff;padding:18px max(5vw,16px) 22px}
+header h1{margin:0;font-size:clamp(28px,6vw,44px);line-height:1.05;font-weight:900;text-wrap:balance}
+header p{margin:6px 0 0;opacity:.9;max-width:60ch}
+main{max-width:1100px;margin:0 auto;padding:16px max(4vw,12px)}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+h2{font-size:21px;margin:0 0 10px;line-height:1.2}h3{font-size:17px;margin:14px 0 6px}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+input,select,textarea,button{font:inherit;font-size:16px}
+input[type=text],input[type=time],input[type=number],textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid #5b8fd6;outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.btn{min-height:44px;padding:10px 16px;border-radius:10px;border:0;background:var(--blue);color:#fff;font-weight:800;cursor:pointer}
+.btn.ghost{background:var(--blue2);color:var(--ink)}
+.small{font-size:13px;color:var(--mute)}
+.seg{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.2em;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.seg input[type=number]{min-height:40px;padding:6px 8px;text-align:right}
+.sign{width:2.4em;height:2.4em;border-radius:50%;border:5px solid var(--red);background:#fff;color:#111;display:inline-grid;place-items:center;font-weight:900;font-size:15px;vertical-align:middle;margin-right:6px}
+.sl{display:grid;grid-template-columns:auto minmax(0,1fr) 4.6em;gap:10px;align-items:center;padding:6px 0}
+.sl input{width:100%;accent-color:var(--blue);height:32px}
+.sl b{text-align:right;white-space:nowrap;font-size:18px}
+.sl b.over{color:var(--red)}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
+.big{width:clamp(150px,38vw,200px);aspect-ratio:1;border-radius:50%;border:clamp(14px,4vw,20px) solid var(--red);background:#fff;color:#111;display:grid;place-content:center;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.12)}
+.big strong{font-size:clamp(34px,9vw,52px);line-height:1;font-weight:900;white-space:nowrap}
+.big span{font-size:13px;color:#444}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.kv dd{margin:0;font-weight:800;text-align:right;white-space:nowrap}.kv dt{color:var(--mute)}
+.meter{margin:8px 0}.meter .t{display:flex;justify-content:space-between;font-size:14px;gap:8px}.meter .bar{height:12px;background:var(--blue2);border-radius:6px;overflow:hidden}.meter .bar i{display:block;height:100%;background:var(--red);border-radius:6px;transition:width .4s}
+.msg{border-left:0;background:var(--blue);color:#fff;border-radius:16px;padding:16px 18px;font-size:17px}
+.msg small{display:block;opacity:.85;margin-top:6px;font-size:13px}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:800;font-size:14px}
+.p0{background:#d8f0e1;color:#0e5130}.p1{background:#ffe8c7;color:#7a3e00}.p2{background:#ffd3d3;color:#8a0010}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}td:last-child,th:last-child{text-align:right}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;padding:4px}
+.b{max-width:85%;padding:10px 13px;border-radius:14px;white-space:pre-wrap}.b.me{align-self:flex-end;background:var(--blue);color:#fff}.b.bot{align-self:flex-start;background:var(--blue2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips button{min-height:40px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:6px 12px;cursor:pointer}
+.res li{margin:6px 0}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
+nav button{min-height:60px;border:0;background:none;color:var(--mute);font-weight:800;cursor:pointer}nav button.on{color:var(--blue);box-shadow:inset 0 3px 0 var(--blue)}
+:root[data-theme=dark] nav button.on,:root:not([data-theme=light]) nav button.on{color:light-dark(var(--blue),#8fb5ec)}
+.ac{position:relative}.ac ul{position:absolute;z-index:5;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18)}.ac li{padding:10px;border-radius:8px;cursor:pointer;min-height:44px}.ac li small{display:block;color:var(--mute);font-size:13px}.ac li[aria-selected=true],.ac li:hover{background:var(--blue2)}
+.status{font-size:14px;color:var(--mute);margin-top:6px}
+@media(min-width:900px){.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}}
+@media(max-width:600px){.hero{grid-template-columns:1fr;justify-items:center}.seg{grid-template-columns:6.8em minmax(0,1fr) 4.8em}}
+@media(prefers-reduced-motion:reduce){.meter .bar i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rouler plus vite, ça me fait gagner combien ?</h1>
+  <p>Fais le calcul honnête : minutes gagnées, contre ce que ça peut coûter.</p>
+</header>
+<main>
+<section class="view on" id="v-trajet">
+ <div class="grid2">
+  <div>
+   <div class="card">
+    <h2>Mon trajet</h2>
+    <label for="from">Départ</label><div class="ac"><input type="text" id="from" placeholder="Adresse ou ville" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"></div>
+    <label for="to">Arrivée</label><div class="ac"><input type="text" id="to" placeholder="Adresse ou ville" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"></div>
+    <label for="dep">Heure de départ</label><input type="time" id="dep" value="07:45" style="max-width:12em">
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+     <button class="btn" id="go">Calculer le trajet</button>
+     <button class="btn ghost" id="demo">Exemple</button>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>
+   </div>
+   <div class="card">
+    <h2>Répartition du trajet</h2>
+    <p class="small">Remplie automatiquement quand le calcul fonctionne. Tu peux toujours corriger les kilomètres.</p>
+    <div id="segs"></div>
+    <p class="small" id="tot"></p>
+   </div>
+   <div class="card">
+    <h2>Ma vitesse</h2>
+    <p class="small">Vitesse au compteur que tu tiendrais sur chaque type de route.</p>
+    <div id="sliders"></div>
+   </div>
+  </div>
+  <div>
+   <div class="card">
+    <div class="hero">
+     <div class="big" aria-live="polite"><strong id="gain">0 min</strong><span>de temps gagné</span></div>
+     <dl class="kv" id="times"></dl>
+    </div>
+    
+   </div>
+   <div class="msg" id="prev"></div>
+   <div class="card" style="margin-top:14px">
+    <h2>Risque permis</h2>
+    <div id="permis"></div>
+   </div>
+   <div class="card">
+    <h2>Risque d'accident</h2>
+    <div id="risk"></div>
+    <h3>Si un enfant traverse…</h3>
+    <div id="stop"></div>
+   </div>
+   <div class="card">
+    <h2>Sur une année</h2>
+    <div id="year"></div>
+   </div>
+   <button class="btn" style="width:100%" id="talk">Pourquoi j'ai besoin d'aller vite ? En parler</button>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="v-chat">
+ <div class="card">
+  <h2>En parler</h2>
+  <p class="small">Un espace pour réfléchir à ce qui te pousse à accélérer, et trouver des solutions concrètes. Ce n'est pas un professionnel de santé. Ne saisis pas d'informations personnelles sensibles.</p>
+  <div class="chips" id="chips"></div>
+  <div class="chat" id="chat" aria-live="polite"></div>
+  <form id="cf" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px">
+   <textarea id="ci" rows="2" placeholder="Ex. : je suis toujours en retard au travail…"></textarea>
+   <button class="btn" type="submit">Envoyer</button>
+  </form>
+  <p class="small" id="chatmode"></p>
+ </div>
+</section>
+
+<section class="view" id="v-aide">
+ <div class="card res">
+  <h2>Trouver de l'aide</h2>
+  <ul>
+   <li><b>Urgence</b> : 112 (ou 15 SAMU, 17 police, 18 pompiers)</li>
+   <li><b>Idées noires, détresse</b> : 3114, numéro national de prévention du suicide, gratuit, 24 h/24</li>
+   <li><b>Parler à un psychologue</b> : dispositif <a href="https://monsoutienpsy.ameli.fr">Mon soutien psy</a>, séances remboursées, sur orientation possible du médecin ou en accès direct</li>
+   <li><b>Ton médecin traitant</b> : stress, fatigue, sommeil, il peut t'orienter</li>
+   <li><b>Pression au travail</b> : médecine du travail ou service de prévention de ton entreprise</li>
+   <li><b>Jeunes 12-25 ans</b> : Fil Santé Jeunes, 0 800 235 236</li>
+   <li><b>Alcool</b> : Alcool Info Service, 0 980 980 930 · <b>Drogues</b> : Drogues Info Service, 0 800 23 13 13</li>
+   <li><b>Sécurité routière</b> : <a href="https://www.securite-routiere.gouv.fr">securite-routiere.gouv.fr</a> · <a href="https://www.preventionroutiere.asso.fr">Association Prévention Routière</a></li>
+   <li><b>Mon solde de points</b> : <a href="https://mespoints.permisdeconduire.gouv.fr">mespoints.permisdeconduire.gouv.fr</a></li>
+  </ul>
+ </div>
+ <div class="card">
+  <h2>Comment c'est calculé</h2>
+  <p><b>Temps</b> : on ne roule jamais tout le trajet à la vitesse maximale. Pour chaque type de route, l'appli considère qu'une part seulement des kilomètres se fait à vitesse de croisière (autoroute 95 %, voie rapide 85 %, route 75 %, ville 40 %, zone 30 50 %) et que la moyenne réelle à vitesse légale est d'environ 92 %, 85 %, 78 %, 50 % et 60 % de la limitation (ordres de grandeur, inspirés des vitesses moyennes des calculateurs d'itinéraire). Rouler plus vite ne réduit que le temps passé en croisière.</p>
+  <p><b>Sanctions</b> : barème français en vigueur (art. R413-14 du Code de la route ; excès de 50 km/h et plus devenu délit le 29 décembre 2025, décret n° 2025-1269). Vitesse retenue = vitesse mesurée moins la marge technique des radars fixes (5 km/h sous 100 km/h, 5 % au-dessus). Depuis 2024, un excès de moins de 5 km/h ne retire plus de point.</p>
+  <p><b>Risque d'accident</b> : « modèle puissance » de Nilsson (2004), confirmé par Elvik (2009) et le Forum international des transports (OCDE, <i>Speed and Crash Risk</i>, 2018) : le risque d'accident mortel varie comme le rapport des vitesses à la puissance 4, accident grave puissance 3, accident corporel puissance 2. Ce sont des moyennes de population, pas une prédiction individuelle.</p>
+  <p><b>Distance d'arrêt</b> : temps de réaction 1 s + freinage sur route sèche (décélération 7 m/s²).</p>
+  <p><b>Itinéraire</b> : Base Adresse Nationale (api-adresse.data.gouv.fr, service public gratuit) pour les adresses et OSRM (OpenStreetMap) pour l'itinéraire. Si le calcul n'est pas joignable, une estimation par l'assistant ou une saisie manuelle prend le relais.</p>
+  <p class="small">Prototype pédagogique, version de décembre 2026. Ne remplace ni un avis juridique ni un avis médical.</p>
+ </div>
+</section>
+</main>
+<nav>
+ <button class="on" data-v="trajet">Trajet</button>
+ <button data-v="chat">En parler</button>
+ <button data-v="aide">Aide</button>
+</nav>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const T=[
+ {id:'a',n:'Autoroute',lim:130,km:0,v:130,eff:.92,f:.95},
+ {id:'vr',n:'Voie rapide',lim:110,km:0,v:110,eff:.85,f:.85},
+ {id:'r',n:'Route',lim:80,km:0,v:80,eff:.78,f:.75},
+ {id:'v',n:'Ville',lim:50,km:0,v:50,eff:.5,f:.4},
+ {id:'z',n:'Zone 30',lim:30,km:0,v:30,eff:.6,f:.5}];
+/* temps réaliste : partie croisière (f) à la vitesse choisie + partie incompressible */
+const segT=(t,v)=>{const legal=t.km/(t.lim*t.eff)*60, cruise=t.km*t.f/t.lim*60;return legal-cruise+t.km*t.f/v*60};
+let sample=null, last={};
+
+/* ---------- navigation ---------- */
+const show=v=>{document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));scrollTo(0,0)};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('#talk').onclick=()=>{show('chat');$('#ci').focus()};
+
+/* ---------- segments & sliders ---------- */
+function renderInputs(){
+ $('#segs').innerHTML=T.map(t=>`<div class="seg"><span><span class="sign">${t.lim}</span></span><span>${t.n}</span><input type="number" min="0" step="1" inputmode="decimal" data-km="${t.id}" value="${Math.round(t.km*10)/10}" aria-label="Kilomètres ${t.n}"></div>`).join('');
+ $('#segs').querySelectorAll('input').forEach(i=>i.oninput=()=>{T.find(t=>t.id===i.dataset.km).km=Math.max(0,+i.value||0);renderSliders();calc()});
+ renderSliders();
+}
+function renderSliders(){
+ const used=T.filter(t=>t.km>0);
+ $('#sliders').innerHTML=used.length?used.map(t=>`<div class="sl"><span class="sign">${t.lim}</span><input type="range" min="${t.lim}" max="${t.lim+60}" step="5" value="${t.v}" data-v="${t.id}" aria-label="Vitesse ${t.n}"><b id="sv-${t.id}" class="${t.v>t.lim?'over':''}">${t.v}</b></div>`).join(''):'<p class="small">Indique d\'abord ton trajet ou des kilomètres.</p>';
+ $('#sliders').querySelectorAll('input').forEach(i=>i.oninput=()=>{const t=T.find(x=>x.id===i.dataset.v);t.v=+i.value;const b=$('#sv-'+t.id);b.textContent=t.v;b.className=t.v>t.lim?'over':'';calc()});
+}
+
+/* ---------- calculs ---------- */
+const fmtMin=m=>{m=Math.max(0,m);if(m<1)return Math.round(m*60)+' s';if(m<60)return (m<10?(Math.round(m*10)/10).toString().replace('.',','):Math.round(m))+' min';const h=Math.floor(m/60);return h+' h '+String(Math.round(m%60)).padStart(2,'0')};
+const toMin=s=>{if(!s)return null;const[h,m]=s.split(':').map(Number);return h*60+m};
+const hhmm=m=>{m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+'h'+String(m%60).padStart(2,'0')};
+const retained=v=>v-(v<=100?5:v*0.05);
+function sanction(t){
+ const ex=retained(t.v)-t.lim;
+ if(ex<=0)return{lvl:0,ex:0,txt:'Aucune infraction retenue',pts:0,amende:0};
+ if(ex<5)return{lvl:1,ex,txt:(t.lim<=50?'135 €':'68 €')+', 0 point (petit excès)',pts:0,amende:t.lim<=50?135:68};
+ if(ex<20)return{lvl:1,ex,txt:(t.lim<=50?'135 €':'68 €')+', 1 point',pts:1,amende:t.lim<=50?135:68};
+ if(ex<30)return{lvl:1,ex,txt:'135 €, 2 points',pts:2,amende:135};
+ if(ex<40)return{lvl:2,ex,txt:'135 €, 3 points, suspension jusqu\'à 3 ans possible',pts:3,amende:135};
+ if(ex<50)return{lvl:2,ex,txt:'135 €, 4 points, rétention immédiate du permis et suspension',pts:4,amende:135};
+ return{lvl:2,ex,txt:'DÉLIT : jusqu\'à 3 750 € et 3 mois de prison, 6 points, casier judiciaire, véhicule en fourrière',pts:6,amende:300};
+}
+const stopDist=v=>{const ms=v/3.6;return ms*1+ms*ms/(2*7)};
+const impactSpeed=(v,lim)=>{const d=stopDist(lim),ms=v/3.6,brake=d-ms;if(brake<=0)return v;const r=ms*ms-2*7*brake;return r>0?Math.sqrt(r)*3.6:0};
+
+const PREV={
+ 0:['Tu roules dans les limites : ton temps est déjà le meilleur compromis entre arriver et arriver vivant.','Partir 5 minutes plus tôt rapporte plus de sérénité que n\'importe quel coup d\'accélérateur.'],
+ 1:['Quelques minutes gagnées, quand tout va bien. Mais la route ne prévient pas : un imprévu, et ces minutes ne pèsent plus rien.','Le gain réel est souvent plus faible : feux, bouchons, camions. Le risque, lui, est bien réel à chaque kilomètre.','Si tu regardes l\'heure en conduisant, c\'est peut-être l\'heure de départ qu\'il faut changer, pas la vitesse.'],
+ 2:['À cette vitesse, un imprévu ne pardonne plus. Ce que tu gagnes se compte en minutes ; ce que tu risques se compte en vies.','Personne n\'attend une explication pour quelques minutes de retard. Tout le monde en attend une après un accident.','Pose-toi la question : quel rendez-vous vaut ce risque pour toi et pour ceux qui t\'attendent ?']};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+let prevLvl=-1;
+function calc(){
+ const used=T.filter(t=>t.km>0), km=used.reduce((s,t)=>s+t.km,0);
+ $('#tot').textContent=km?`Total : ${Math.round(km*10)/10} km`:'';
+ if(!km){$('#gain').textContent='0 min';$('#times').innerHTML='';$('#prev').textContent='Renseigne un trajet pour voir le calcul.';$('#permis').innerHTML=$('#risk').innerHTML=$('#stop').innerHTML=$('#year').innerHTML='';return}
+ const tl=used.reduce((s,t)=>s+segT(t,t.lim),0), tc=used.reduce((s,t)=>s+segT(t,t.v),0), g=tl-tc;
+ $('#gain').textContent=fmtMin(g);
+ const dep=toMin($('#dep').value);
+ $('#times').innerHTML=`<dt>À vitesse légale</dt><dd>${fmtMin(tl)}</dd><dt>À ta vitesse</dt><dd>${fmtMin(tc)}</dd>`+(dep!=null?`<dt>Arrivée légale</dt><dd>${hhmm(dep+tl)}</dd><dt>Arrivée à ta vitesse</dt><dd>${hhmm(dep+tc)}</dd>`:'');
+ // permis
+ const sc=used.map(t=>({t,s:sanction(t)}));const worst=sc.reduce((a,b)=>b.s.lvl>a.s.lvl||(b.s.lvl===a.s.lvl&&b.s.ex>a.s.ex)?b:a);
+ $('#permis').innerHTML=`<table><tr><th>Portion</th><th>Si contrôlé</th></tr>${sc.map(({t,s})=>`<tr><td>${t.n} à ${t.v} (retenu ${Math.round(retained(t.v))})</td><td><span class="pill p${s.lvl}">${esc(s.txt)}</span></td></tr>`).join('')}</table><p class="small">Montants de l'amende forfaitaire. Un permis probatoire n'a que 6 à 12 points.</p>`;
+ // risque
+ const ratio=p=>used.reduce((s,t)=>s+t.km*Math.pow(t.v/t.lim,p),0)/km;
+ const bars=[[4,'Accident mortel'],[3,'Accident grave'],[2,'Accident avec blessés']].map(([p,l])=>{const r=(ratio(p)-1)*100;return `<div class="meter"><div class="t"><span>${l}</span><b>${r<0.5?'risque de base':'+'+Math.round(r)+' %'}</b></div><div class="bar"><i style="width:${Math.min(100,r/2)}%"></i></div></div>`}).join('');
+ $('#risk').innerHTML=bars+'<p class="small">Hausse du risque par rapport à la vitesse légale, sur ton trajet (modèle de Nilsson).</p>';
+ // arrêt
+ const k=worst.t, ds=stopDist(k.lim), dv=stopDist(k.v), vi=impactSpeed(k.v,k.lim);
+ $('#stop').innerHTML=`<p>${k.n} : à ${k.lim} km/h tu t'arrêtes en <b>${Math.round(ds)} m</b>. À ${k.v} km/h il te faut <b>${Math.round(dv)} m</b>.`+(k.v>k.lim?` Là où tu te serais arrêté à temps, tu percutes encore l'obstacle à <b>${Math.round(vi)} km/h</b>, ${vi>=50?'souvent mortel pour un piéton':'avec de graves blessures possibles'}.`:'')+'</p>';
+ // année
+ const days=220, yh=g*2*days/60;
+ $('#year').innerHTML=g>0.2?`<p>Si tu fais ce trajet aller-retour ${days} jours par an, tu gagnes environ <b>${Math.round(yh)} h</b> sur l'année, soit ${Math.round(g*2)} min par jour.</p><p class="small">Pour le même gain, partir ${fmtMin(g)} plus tôt suffit, sans aucun risque.</p>`:'<p>Aucun gain de temps : aucun risque supplémentaire non plus.</p>';
+ // message
+ const lvl=worst.s.lvl;if(lvl!==prevLvl){$('#prev').innerHTML=esc(pick(PREV[lvl]))+'<small>Mot de prévention</small>';prevLvl=lvl}
+ last={km:Math.round(km),gain:fmtMin(g),legal:fmtMin(tl),choix:used.map(t=>`${t.n} ${t.km} km à ${t.v} km/h (limite ${t.lim})`).join(' ; '),sanction:worst.s.txt};
+}
+['#dep'].forEach(s=>$(s).addEventListener('input',calc));
+
+/* ---------- itinéraire ---------- */
+const st=t=>$('#status').textContent=t;
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
+const BAN=q=>'https://api-adresse.data.gouv.fr/search/?limit=5&q='+encodeURIComponent(q);
+async function geocode(q,inp){if(inp&&inp.dataset.lon)return[+inp.dataset.lon,+inp.dataset.lat];const r=await withTimeout(fetch(BAN(q)),8000);const j=await r.json();const f=j.features&&j.features[0];if(!f)throw new Error('Adresse introuvable : '+q);return f.geometry.coordinates}
+async function osrm(a,b){const r=await withTimeout(fetch(`https://router.project-osrm.org/route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?overview=false&steps=true`),10000);const j=await r.json();if(j.code!=='Ok')throw new Error('Itinéraire introuvable');
+ const out={a:0,vr:0,r:0,v:0,z:0};
+ j.routes[0].legs.forEach(l=>l.steps.forEach(s=>{if(!s.distance)return;const kmh=s.duration?s.distance/s.duration*3.6:50,ref=s.ref||'';
+  const k=/(^|;\s*)A\s?\d/.test(ref)?'a':(/(^|;\s*)N\s?\d/.test(ref)&&kmh>=70)?'vr':kmh>=45?'r':kmh>=18?'v':'z';out[k]+=s.distance/1000}));
+ return out}
+async function claudeEstimate(a,b){
+ if(!sample)throw new Error('no');
+ return await sample.json(`Tu es un outil de calcul d'itinéraire routier en France. Estime le trajet en voiture le plus courant entre "${a}" et "${b}". Réponds uniquement en JSON : {"autoroute":km,"voie_rapide":km,"route":km,"ville":km,"zone30":km,"resume":"axes principaux en une phrase"}. Les kilomètres sont des nombres. Si un lieu est inconnu, mets tout à 0 et explique dans resume.`,{modelTier:'quick'});
+}
+function applyKm(o){T[0].km=o.a;T[1].km=o.vr;T[2].km=o.r;T[3].km=o.v;T[4].km=o.z;T.forEach(t=>t.km=Math.round(t.km*10)/10);renderInputs();calc()}
+$('#go').onclick=async()=>{
+ const a=$('#from').value.trim(),b=$('#to').value.trim();if(!a||!b){st('Indique un départ et une arrivée.');return}
+ st('Calcul de l\'itinéraire…');
+ try{const [pa,pb]=await Promise.all([geocode(a,$('#from')),geocode(b,$('#to'))]);applyKm(await osrm(pa,pb));st('Itinéraire calculé avec OpenStreetMap / OSRM.');return}catch(e){if(/introuvable/.test(e.message)){st(e.message);return}}
+ try{st('Service de cartes indisponible ici, estimation par l\'assistant…');const j=await claudeEstimate(a,b);const o={a:+j.autoroute||0,vr:+j.voie_rapide||0,r:+j.route||0,v:+j.ville||0,z:+j.zone30||0};
+  if(!(o.a+o.vr+o.r+o.v+o.z)){st(String(j.resume||'Lieu non reconnu.'));return}
+  applyKm(o);st('Estimation approximative : '+String(j.resume||'')+' Corrige les kilomètres si besoin.');}
+ catch(e){st('Calcul automatique indisponible dans cet aperçu. Saisis les kilomètres ci-dessous, ou essaie « Exemple ».')}
+};
+$('#demo').onclick=()=>{$('#from').value='Villeurbanne';$('#to').value='Grenoble';T[0].v=150;T[3].v=60;applyKm({a:92,vr:6,r:4,v:6,z:1});st('Exemple : Villeurbanne → Grenoble (≈ 109 km, surtout A43 / A48).')};
+
+/* ---------- suggestions d'adresse ---------- */
+const VILLES='Paris 75,Marseille 13,Lyon 69,Toulouse 31,Nice 06,Nantes 44,Montpellier 34,Strasbourg 67,Bordeaux 33,Lille 59,Rennes 35,Toulon 83,Reims 51,Saint-Étienne 42,Le Havre 76,Villeurbanne 69,Dijon 21,Angers 49,Grenoble 38,Saint-Denis 93,Nîmes 30,Aix-en-Provence 13,Clermont-Ferrand 63,Le Mans 72,Brest 29,Tours 37,Amiens 80,Annecy 74,Limoges 87,Metz 57,Boulogne-Billancourt 92,Perpignan 66,Besançon 25,Orléans 45,Rouen 76,Montreuil 93,Caen 14,Argenteuil 95,Mulhouse 68,Nancy 54,Saint-Paul 974,Roubaix 59,Tourcoing 59,Nanterre 92,Vitry-sur-Seine 94,Créteil 94,Avignon 84,Poitiers 86,Aubervilliers 93,Asnières-sur-Seine 92,Colombes 92,Dunkerque 59,Aulnay-sous-Bois 93,Versailles 78,Courbevoie 92,Rueil-Malmaison 92,Béziers 34,La Rochelle 17,Pau 64,Cherbourg-en-Cotentin 50,Champigny-sur-Marne 94,Saint-Maur-des-Fossés 94,Antibes 06,Mérignac 33,Cannes 06,Calais 62,Colmar 68,Bourges 18,Drancy 93,Ajaccio 2A,Issy-les-Moulineaux 92,Levallois-Perret 92,Noisy-le-Grand 93,Quimper 29,La Seyne-sur-Mer 83,Valence 26,Villeneuve-d\'Ascq 59,Neuilly-sur-Seine 92,Pessac 33,Troyes 10,Cergy 95,Antony 92,Sarcelles 95,Chambéry 73,Lorient 56,Niort 79,Hyères 83,Vénissieux 69,Ivry-sur-Seine 94,Clichy 92,Villejuif 94,Saint-Quentin 02,Beauvais 60,Cholet 49,Épinay-sur-Seine 93,Vannes 56,Fréjus 83,La Roche-sur-Yon 85,Saint-Nazaire 44,Pantin 93,Bondy 93,Maisons-Alfort 94,Chelles 77,Évry-Courcouronnes 91,Fontenay-sous-Bois 94,Arles 13,Clamart 92,Sartrouville 78,Narbonne 11,Grasse 06,Annemasse 74,Laval 53,Belfort 90,Bayonne 64,Charleville-Mézières 08,Évreux 27,Vaulx-en-Velin 69,Meaux 77,Albi 81,Cagnes-sur-Mer 06,Saint-Malo 35,Châteauroux 36,Blois 41,Brive-la-Gaillarde 19,Carcassonne 11,Chalon-sur-Saône 71,Martigues 13,Aubagne 13,Saint-Herblain 44,Bastia 2B,Saint-Priest 69,Mantes-la-Jolie 78,Bobigny 93,Valenciennes 59,Saint-Brieuc 22,Tarbes 65,Mâcon 71,Angoulême 16,Agen 47,Auxerre 89,Nevers 58,Périgueux 24,Montauban 82,Rodez 12,Cahors 46,Auch 32,Foix 09,Mont-de-Marsan 40,Gap 05,Digne-les-Bains 04,Privas 07,Le Puy-en-Velay 43,Aurillac 15,Mende 48,Guéret 23,Tulle 19,Moulins 03,Vichy 03,Montluçon 03,Roanne 42,Bourg-en-Bresse 01,Lons-le-Saunier 39,Vesoul 70,Épinal 88,Bar-le-Duc 55,Verdun 55,Chaumont 52,Châlons-en-Champagne 51,Laon 02,Soissons 02,Compiègne 60,Creil 60,Arras 62,Lens 62,Béthune 62,Boulogne-sur-Mer 62,Douai 59,Cambrai 59,Maubeuge 59,Alençon 61,Lisieux 14,Saint-Lô 50,Dieppe 76,Elbeuf 76,Chartres 28,Dreux 28,Melun 77,Fontainebleau 77,Pontoise 95,Saint-Germain-en-Laye 78,Rambouillet 78,Étampes 91,Massy 91,Corbeil-Essonnes 91,Sens 89,Vierzon 18,Montargis 45,Saumur 49,Angers 49,Lannion 22,Morlaix 29,Pontivy 56,Fougères 35,Vitré 35,Saint-Jean-de-Monts 85,Les Sables-d\'Olonne 85,Rochefort 17,Saintes 17,Royan 17,Cognac 16,Libourne 33,Arcachon 33,Biarritz 64,Dax 40,Lourdes 65,Castres 81,Millau 12,Sète 34,Lunel 34,Alès 30,Orange 84,Carpentras 84,Cavaillon 84,Salon-de-Provence 13,Istres 13,Draguignan 83,Saint-Raphaël 83,Menton 06,Manosque 04,Briançon 05,Montélimar 26,Romans-sur-Isère 26,Vienne 38,Voiron 38,Bourgoin-Jallieu 38,Aix-les-Bains 73,Albertville 73,Thonon-les-Bains 74,Annecy 74,Oyonnax 01,Villefranche-sur-Saône 69,Givors 69,Bron 69,Caluire-et-Cuire 69,Rillieux-la-Pape 69,Décines-Charpieu 69,Meyzieu 69,Saint-Chamond 42,Thiers 63,Riom 63,Issoire 63,Dole 39,Pontarlier 25,Montbéliard 25,Haguenau 67,Sélestat 67,Saverne 67,Thionville 57,Forbach 57,Sarreguemines 57,Lunéville 54,Saint-Dié-des-Vosges 88,Pointe-à-Pitre 971,Fort-de-France 972,Cayenne 973,Saint-Denis 974,Saint-Pierre 974,Mamoudzou 976'.split(',').map(x=>{const i=x.lastIndexOf(' ');return{label:x.slice(0,i).replace(/\\'/g,"'"),ctx:'Département '+x.slice(i+1)}});
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[-']/g,' ');
+let banOk=true;
+async function suggest(q){
+ if(banOk){try{const r=await withTimeout(fetch(BAN(q)+'&autocomplete=1'),3000);const j=await r.json();return j.features.map(f=>({label:f.properties.label,ctx:f.properties.context,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}))}catch(e){banOk=false}}
+ const n=norm(q).replace(/\d+/g,' ').replace(/\s+/g,' ').trim(),last=n.split(/[ ,]+/).pop(),seen=new Set();
+ if(!n)return[];
+ return VILLES.filter(v=>{const k=norm(v.label);if(seen.has(v.label+v.ctx))return false;const ok=k.startsWith(n)||k.includes(' '+n)||(' '+n+' ').includes(' '+k+' ')||(last.length>=3&&k.startsWith(last));if(ok)seen.add(v.label+v.ctx);return ok}).slice(0,6).map(v=>({label:q.match(/\d|,/)?q.replace(/[, ]+[^, ]*$/,'')+', '+v.label:v.label,ctx:v.ctx}));
+}
+function autocomplete(inp){
+ const box=inp.parentNode;let ul=null,items=[],sel=-1,tm=0,seq=0;
+ const close=()=>{if(ul){ul.remove();ul=null}inp.setAttribute('aria-expanded','false');sel=-1};
+ const choose=it=>{inp.value=it.label;if(it.lon!=null){inp.dataset.lon=it.lon;inp.dataset.lat=it.lat}close()};
+ const draw=()=>{close();if(!items.length)return;ul=document.createElement('ul');ul.setAttribute('role','listbox');
+  items.forEach((it,i)=>{const li=document.createElement('li');li.setAttribute('role','option');li.setAttribute('aria-selected',i===sel);li.textContent=it.label;const sm=document.createElement('small');sm.textContent=it.ctx||'';li.appendChild(sm);li.onpointerdown=e=>{e.preventDefault();choose(it)};ul.appendChild(li)});
+  box.appendChild(ul);inp.setAttribute('aria-expanded','true')};
+ inp.addEventListener('input',()=>{delete inp.dataset.lon;delete inp.dataset.lat;clearTimeout(tm);const q=inp.value.trim();if(q.length<2){items=[];close();return}
+  tm=setTimeout(async()=>{const my=++seq;const r=await suggest(q);if(my!==seq)return;items=r;sel=-1;draw()},banOk?200:60)});
+ inp.addEventListener('keydown',e=>{if(!ul)return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;draw()}else if(e.key==='Enter'&&sel>=0){e.preventDefault();choose(items[sel])}else if(e.key==='Escape')close()});
+ inp.addEventListener('blur',()=>setTimeout(close,150));
+}
+autocomplete($('#from'));autocomplete($('#to'));
+
+/* ---------- chatbot ---------- */
+const hist=[];
+const SYS=`Tu es "Copilote", l'assistant d'une application française de prévention routière. L'utilisateur explique pourquoi il ressent le besoin de rouler plus vite. Ton rôle :
+- écouter sans juger, avec chaleur, en tutoyant, en français simple ; réponses courtes (4 à 8 lignes) ;
+- l'aider à identifier la vraie cause (retard chronique, pression au travail, stress, fatigue, plaisir de la vitesse, colère, habitude, contraintes familiales) par une question ouverte à la fois, à la manière de l'entretien motivationnel ;
+- proposer 2 ou 3 solutions concrètes et réalistes (partir plus tôt, prévenir de son retard, négocier ses horaires, télétravail, covoiturage, transports, pauses, organisation du matin, gestion du stress, pratiquer la vitesse sur circuit encadré) ;
+- ne jamais encourager ni aider à dépasser les limitations, à éviter les radars ou les contrôles ;
+- quand c'est pertinent (stress durable, épuisement, anxiété, colère difficile à gérer, alcool ou drogues, souffrance), orienter vers une personne qualifiée : médecin traitant, psychologue (dispositif Mon soutien psy), médecine du travail, Alcool Info Service 0 980 980 930, Drogues Info Service 0 800 23 13 13 ;
+- si la personne évoque des idées suicidaires ou une détresse grave : répondre avec bienveillance et donner immédiatement le 3114 (24 h/24, gratuit) et le 112 en cas de danger immédiat ;
+- tu n'es ni médecin ni psychologue, ne pose aucun diagnostic.`;
+const STUB=[
+ [/retard|patron|boss|travail|boulot|réunion|horaire|chef/i,'Être en retard au travail, ça met une vraie pression. Quelques pistes concrètes :\n• Partir 10 minutes plus tôt coûte moins que tout ce que la vitesse fait gagner.\n• Prévenir dès que tu sais que tu seras en retard : un message envoyé à l\'arrêt désamorce beaucoup.\n• En parler à ton employeur : horaires décalés ou télétravail certains jours ?\nQu\'est-ce qui te met le plus en retard le matin, d\'après toi ?'],
+ [/enfant|école|crèche|nounou|famille/i,'Jongler avec les horaires des enfants, c\'est souvent ce qui fait déborder la matinée. Peut-être : préparer la veille, s\'organiser avec d\'autres parents, ou décaler un horaire avec ton employeur. Qu\'est-ce qui serait le plus facile à changer ?'],
+ [/stress|angoiss|anxi|pression|épuis|fatigu|dors/i,'Ce que tu décris ressemble à beaucoup de pression. Conduire stressé ou fatigué augmente le risque, même à vitesse normale. Ton médecin traitant ou un psychologue (dispositif Mon soutien psy) peuvent t\'aider à alléger ça. Depuis quand tu te sens comme ça ?'],
+ [/plaisir|sensation|kiff|adrénaline|aime|fun/i,'Aimer les sensations, c\'est humain. La route ouverte n\'est juste pas le bon endroit : d\'autres gens y sont, sans l\'avoir choisi. Un stage de pilotage sur circuit donne les mêmes sensations, en sécurité. Qu\'est-ce que la vitesse t\'apporte, au fond ?'],
+ [/suicid|mourir|en finir|plus envie/i,'Merci de me le dire. Tu n\'es pas seul·e : appelle le 3114, gratuit et ouvert 24 h/24, des professionnels t\'écoutent. En cas de danger immédiat, compose le 112.']];
+function addB(cls,text){const d=document.createElement('div');d.className='b '+cls;d.textContent=text;$('#chat').appendChild(d);$('#chat').scrollTop=1e6;return d}
+const CH=['Je suis toujours en retard','Mon travail me met la pression','J\'aime la sensation de vitesse','Je suis stressé·e au volant'];
+$('#chips').innerHTML=CH.map(c=>`<button type="button">${esc(c)}</button>`).join('');
+$('#chips').querySelectorAll('button').forEach(b=>b.onclick=()=>send(b.textContent));
+addB('bot','Bonjour. Qu\'est-ce qui te donne envie de rouler plus vite, en général ou sur ce trajet ? Je t\'écoute, sans jugement.');
+let busy=false;
+async function send(text){
+ text=text.trim();if(!text||busy)return;busy=true;$('#ci').value='';addB('me',text);hist.push({role:'user',content:text});
+ const out=addB('bot','…');
+ if(sample){
+  const ctx=last.km?`\nContexte du calcul de l'utilisateur : trajet ${last.km} km, ${last.legal} à vitesse légale, gain de ${last.gain} ; ${last.choix} ; sanction possible : ${last.sanction}.`:'';
+  const conv=hist.map(m=>(m.role==='user'?'Utilisateur : ':'Copilote : ')+m.content).join('\n');
+  try{const r=await sample(`${SYS}${ctx}\n\nConversation :\n${conv}\n\nRéponds au dernier message de l'utilisateur, en tant que Copilote, sans préfixe.`,{cache:false,modelTier:'default',onText:({text})=>{out.textContent=text;$('#chat').scrollTop=1e6}});
+   out.textContent=r.text;hist.push({role:'assistant',content:r.text});busy=false;return}
+  catch(e){if(e&&e.code==='rate_limited'){out.textContent='Beaucoup de messages d\'un coup. Réessaie dans un instant.';hist.pop();busy=false;return}}
+ }
+ const m=STUB.find(([re])=>re.test(text));const rep=m?m[1]:'Je comprends. Peux-tu m\'en dire plus sur ce qui se passe juste avant que tu accélères ? Souvent, la vraie solution est avant le trajet : l\'heure de départ, l\'organisation, ou la pression qu\'on se met.';
+ out.textContent=rep;hist.push({role:'assistant',content:rep});busy=false;
+}
+$('#cf').addEventListener('submit',e=>{e.preventDefault();send($('#ci').value)});
+$('#ci').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send($('#ci').value)}});
+$('#chatmode').textContent='Mode démonstration : réponses préparées.';
+
+renderInputs();calc();
+if(window.claude&&claude.use)claude.use('sample').then(s=>{if(s){sample=s;$('#chatmode').textContent='Réponses générées par Claude, assistant IA. Il peut se tromper.'}}).catch(()=>{});
+}
+</script>
+</body>
+</html>
